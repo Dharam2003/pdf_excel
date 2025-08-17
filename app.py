@@ -16,12 +16,14 @@ import os
 
 app = Flask(__name__)
 # It's better to keep the key in an environment variable in production
-app.config['SECRET_KEY'] = 'your-very-secret-key'
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'your-very-secret-key')
 socketio = SocketIO(app, async_mode='eventlet')
 
 # --- Configuration ---
-# IMPORTANT: You must add your Gemini API key here.
-API_KEY = "AIzaSyAXrNh-EuC18RnRo65-47C-DbwRla2kK3s"
+# The API key is now read from an environment variable for security.
+# On Render, you set this in the 'Environment' section for your service.
+API_KEY = os.environ.get("API_KEY")
+
 UPLOAD_FOLDER = 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
@@ -36,8 +38,8 @@ def sanitize_text(text):
 
 def extract_table_with_api(doc, page_num, total_pages):
     """Extracts table data from a specific page using the Gemini API and emits progress."""
-    if API_KEY == "YOUR_API_KEY_HERE":
-        socketio.emit('progress', {'status': 'Error: API Key is missing.', 'percentage': 100})
+    if not API_KEY:
+        socketio.emit('progress', {'status': 'Error: API Key is not configured on the server.', 'percentage': 100})
         return None
 
     socketio.emit('progress', {
@@ -391,4 +393,6 @@ HTML_TEMPLATE = """
 """
 
 if __name__ == '__main__':
-    socketio.run(app, debug=True)
+    # Render provides the PORT environment variable.
+    port = int(os.environ.get('PORT', 5000))
+    socketio.run(app, host='0.0.0.0', port=port)
